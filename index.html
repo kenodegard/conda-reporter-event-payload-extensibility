@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+		/>
+
+		<title>Reporter event payload extensibility</title>
+
+		<link rel="icon" href="data:," />
+		<style>
+			.reveal .slide-number {
+				right: calc(var(--pad-x) + 20px) !important;
+				bottom: 45px;
+			}
+
+			.reveal section.conda-mark:after {
+				width: 40px !important;
+				height: 46px !important;
+			}
+
+			.reveal .conda-list > li {
+				font-size: 1.35rem !important;
+			}
+
+			.reveal .conda-list.text-large > li {
+				font-size: 1.55rem !important;
+			}
+
+			.reveal pre {
+				width: 100% !important;
+				font-size: 0.72em !important;
+			}
+
+			.reveal pre code {
+				max-height: 520px !important;
+				line-height: 1.35 !important;
+			}
+
+			.reveal table {
+				font-size: 1.15rem;
+			}
+
+			.reveal .conda-cols {
+				gap: 40px;
+			}
+
+			.reveal .small-note {
+				font-size: 1rem;
+				opacity: 0.75;
+			}
+
+			/* Opinion callout: same component as .conda-callout, muted accent. */
+			/* Consistent spacing for all admonitions in this deck */
+			.reveal .conda-callout {
+				margin-top: 22px;
+			}
+
+			/* Anchored footnote marker */
+			.reveal sup.fn {
+				font-size: 0.62em;
+				line-height: 0;
+				vertical-align: super;
+				color: var(--accent);
+				font-weight: 700;
+				margin-left: 2px;
+			}
+
+			/* Footnote pinned to the bottom of the slide, like a real footnote */
+			.reveal .fn-note {
+				position: absolute;
+				left: var(--pad-x);
+				right: calc(var(--pad-x) + 120px);
+				bottom: 46px;
+				padding-top: 8px;
+				border-top: 1px solid var(--border-strong);
+				font-size: 0.8rem;
+				line-height: 1.3;
+				color: var(--text-muted);
+			}
+
+			/* Optional-slide ribbon, top-right of the slide */
+			.reveal section.optional::before {
+				content: "OPTIONAL \2014  use only if asked";
+				position: absolute;
+				top: 34px;
+				right: var(--pad-x);
+				padding: 6px 14px;
+				border: 1px dashed var(--text-muted);
+				border-radius: 999px;
+				font-family: var(--r-heading-font);
+				font-size: 0.72rem;
+				font-weight: 700;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				color: var(--text-muted);
+				background: var(--surface-sunken);
+				pointer-events: none;
+			}
+
+			.reveal .fn-note .fn-line {
+				display: block;
+			}
+
+			.reveal .fn-note .fn-num {
+				font-weight: 700;
+				color: var(--text-secondary);
+				margin-right: 6px;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="reveal">
+			<div class="slides">
+
+				<!-- 1. Title -->
+				<section class="conda-cover">
+					<img class="conda-logo" alt="conda" />
+					<hr class="conda-rule" />
+					<h1>Reporter event payload extensibility</h1>
+					<p class="conda-subtitle">
+						A chain of consequences in the proposed design, and the decisions it raises
+					</p>
+					<p class="conda-byline">
+						Ken Odegard
+						<span>Dec 2026</span>
+					</p>
+				</section>
+
+								<!-- 2. Common ground -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Why we're here</p>
+					<h2>What we agree on, and what we don't</h2>
+					<div class="conda-cols">
+						<div>
+							<h3>Settled</h3>
+							<ul class="conda-list">
+								<li>Reporters are <strong>single-select</strong></li>
+								<li>The reporter <strong>only renders</strong></li>
+								<li>Events carry data, not output shape</li>
+							</ul>
+						</div>
+						<div class="conda-col-accent">
+							<h3>Not settled</h3>
+							<ul class="conda-list">
+								<li>How <strong>complete</strong> the payload must be</li>
+								<li>How <strong>extended metadata</strong> reaches the reporter</li>
+								<li>Whether plugin features can be <strong>first-class</strong></li>
+							</ul>
+						</div>
+					</div>
+
+					<aside class="notes">
+						Frame as collaborative and time-boxed. Left column is agreed; the
+						right column is what the chain of blockers walks through.
+					</aside>
+				</section>
+
+				<!-- 3. Premise -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Premise &middot; the engine already computes this</p>
+					<h2><code>conda env list</code> recomputes engine state</h2>
+					<div class="conda-cols">
+						<div>
+							<h3>The reporter computes</h3>
+							<ul class="conda-list">
+								<li><code>active</code> from <code>context.active_prefix</code></li>
+								<li><code>frozen</code> from <code>PrefixData.is_frozen()</code></li>
+								<li><code>size</code> from <code>PrefixData.size()</code></li>
+							</ul>
+						</div>
+						<div class="conda-col-accent">
+							<h3>The engine already computes</h3>
+							<ul class="conda-list">
+								<li><code>conda info --json</code> emits <code>envs_details</code></li>
+								<li>Same fields: <code>active</code>, <code>frozen</code>, <code>writable</code>, sizes</li>
+								<li>In <code>main_info.py</code>, engine-side</li>
+							</ul>
+						</div>
+					</div>
+					<div class="conda-callout">
+						<span class="conda-callout-badge">!</span>
+						<div>
+							<span class="conda-callout-title">Same concept, two implementations</span>
+							<p>they will drift apart over time</p>
+						</div>
+					</div>
+					<aside class="notes">
+						The event carries prefixes; the reporter derives active/frozen/size
+						from PrefixData and context. conda info --json already computes the
+						same fields engine-side, so the two paths can drift. Code lives in
+						console.py _format_envs_list and was migrated in #17026/#17028.
+					</aside>
+				</section>
+
+				<!-- 4. Blocker 1 -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Blocker 1 &middot; a core view can't be extended</p>
+					<h2><code>conda install</code> package metadata is extensible today</h2>
+					<div class="conda-cols">
+						<div>
+							<h3>Today</h3>
+							<ul class="conda-list">
+								<li>Package records carry <strong>extensible metadata</strong></li>
+								<li>Used by <strong>conda-content-trust</strong>, and a future sigstore or cve plugin could reuse it<sup class="fn">1</sup></li>
+								<li>Rendered in the <code>conda install</code> package plan</li>
+							</ul>
+						</div>
+						<div class="conda-col-accent">
+							<h3>Under this proposal (inferred<sup class="fn">2</sup>)</h3>
+							<ul class="conda-list">
+								<li>The metadata still exists in the engine</li>
+								<li>Only reaches the user via a <strong>custom reporter</strong></li>
+								<li>Reporters are single-select, so that capability becomes exclusive</li>
+							</ul>
+						</div>
+					</div>
+
+					<div class="conda-callout">
+						<span class="conda-callout-badge">!</span>
+						<div>
+							<span class="conda-callout-title">This is a regression</span>
+							<p>a capability that exists today becomes conditional on replacing the whole console</p>
+						</div>
+					</div>					<aside class="notes">
+						Keep it abstract: the pattern is extensible metadata, not the field
+						name. conda-content-trust is the live example. The right column is
+						the regression: an existing capability becomes conditional on
+						replacing the whole console.
+</aside>
+					<p class="fn-note"><span class="fn-line"><span class="fn-num">1</span><code>conda-content-trust</code> is the real precedent; <code>conda-sigstore</code> and <code>conda-cve</code> are illustrative.</span><span class="fn-line"><span class="fn-num">2</span>Inferred from the proposed event design, since the install path isn't migrated yet but is in scope.</span></p>
+				</section>
+
+<!-- 5. Blocker 2 -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Blocker 2 &middot; so a plugin needs its own view</p>
+					<h2>An established column, and a new one</h2>
+					<div class="conda-cols">
+						<div>
+							<h3>conda-content-trust + conda-sigstore</h3>
+							<ul class="conda-list">
+								<li>Annotate packages in the transaction summary<sup class="fn">1</sup></li>
+								<li>As proposed, each would need its own reporter to render the annotations</li>
+							</ul>
+						</div>
+						<div class="conda-col-accent">
+							<h3>conda-cve</h3>
+							<ul class="conda-list">
+								<li>Would annotate the same rows with CVE counts</li>
+								<li>Same gap, so its own reporter too</li>
+							</ul>
+						</div>
+					</div>
+					<div class="conda-callout">
+						<span class="conda-callout-badge">!</span>
+						<div>
+							<span class="conda-callout-title">Every annotating plugin needs its own reporter</span>
+							<p>there is no way to add a column to the existing one</p>
+						</div>
+					</div>
+					<aside class="notes">
+						conda-content-trust is the live precedent: it already puts package
+						metadata into the package plan. conda-sigstore and conda-cve would each
+						want a column and each would need a whole reporter to draw it, and only
+						one reporter can be active at a time.
+					</aside>
+					<p class="fn-note"><span class="fn-num">1</span><code>conda-content-trust</code> does this today by annotating the package plan; <code>conda-sigstore</code> and <code>conda-cve</code> are illustrative.</p>
+				</section>
+
+<!-- 6. Blocker 3 -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Blocker 3 &middot; so new views don't compose</p>
+					<h2>Plugin features end up second class</h2>
+					<ul class="conda-list text-large" style="width: 940px">
+						<li>
+							Each plugin's own view is a separate reporter, and reporters are
+							<strong>single-select</strong>
+						</li>
+						<li>
+							So enabling one plugin's view disables another's, and nothing composes
+						</li>
+						<li>
+							No fallback either: only conda can mint events, so a plugin can't add
+							a <strong>shared</strong> view that others build on
+						</li>
+						<li>
+							A user-critical feature shipped as a plugin ends up
+							<strong>second class</strong> next to the same one built into conda
+						</li>
+					</ul>
+					<div class="conda-callout">
+						<span class="conda-callout-badge">!</span>
+						<div>
+							<span class="conda-callout-title">The alternative to composing is duplicating</span>
+							<p>each plugin reimplements the whole console to add one column, and the copies drift from conda and from each other</p>
+						</div>
+					</div>
+				</section>
+				
+
+				<!-- 7. Open questions -->
+				<section class="conda-mark">
+					<p class="conda-kicker">Decision needed</p>
+					<h2>Open for the team</h2>
+					<ol class="conda-steps">
+						<li><div><strong>Who computes</strong> (premise): does everything the reporter shows come from the payload, including sort order and filtering?</div></li>
+						<li><div><strong>Payload completeness</strong> (Blocker 1): everything the engine knows, or only what today's console prints?</div></li>
+						<li><div><strong>Extending output</strong> (Blockers 2&ndash;3): can a plugin add data to a core command, as typed payload or as a generic attachment?</div></li>
+						<li><div><strong>Sequencing:</strong> what settles in this epic, and what becomes a follow-up issue?</div></li>
+					</ol>
+					<aside class="notes">
+						Neutral forks, not recommendations. If the answers here and what I'd
+						change line up, the stack unblocks. If they don't, I want the
+						disagreement recorded rather than deferred silently.
+
+						If asked "what would you change", the short version: the payload
+						carries the complete data the engine has, it stays extendible so plugin
+						metadata survives, and the reporter never triggers engine work (lazy
+						values like size are already filled in).
+
+						On the "just add a metadata dict to every event" idea: that makes
+						half the payload typed and half an untyped side channel. One class of
+						data has guarantees and a contract; the other is dict[str, Any] with
+						none, and a consumer can't tell what's in it, whether it is per-event
+						or per-row, or when it's safe to read. An extension point should be
+						typed where it is used, not somewhere it is merely stored. Package
+						record metadata works today because it is a set of strings with a
+						defined meaning, not an arbitrary dict.
+
+						A typed payload plus a free-form blob always regresses to the blob,
+						because the blob is easier to extend and nothing enforces the typed
+						path. That is the first/second-class split again, moved inside the
+						payload.
+
+						Backup slides follow: the metadata dict argument, the worked example, and what vs how.
+					</aside>
+				</section>
+
+<section class="conda-mark optional">
+					<p class="conda-kicker">Backup</p>
+					<h2>A metadata dict is an untyped side channel</h2>
+					<div class="conda-cols">
+						<div>
+							<h3>Typed payload</h3>
+							<ul class="conda-list">
+								<li>Fields the engine owns, with a contract</li>
+								<li>A consumer knows what is there and what it means</li>
+								<li>Like <code>PackageRecord.metadata</code>: a set of strings with a defined meaning</li>
+							</ul>
+						</div>
+						<div class="conda-col-accent">
+							<h3>Plus a blob on every event</h3>
+							<ul class="conda-list">
+								<li><code>dict[str, Any]</code>, no contract</li>
+								<li>Per-event or per-row? Nobody knows</li>
+								<li>Easier to use than the typed path, so it becomes the path</li>
+							</ul>
+						</div>
+					</div>
+					<div class="conda-callout">
+						<span class="conda-callout-badge">!</span>
+						<div>
+							<span class="conda-callout-title">Half typed, half blob</span>
+							<p>an extension point should be typed where it is used, not somewhere it is merely stored</p>
+						</div>
+					</div>
+					<aside class="notes">
+						Use only if the metadata-dict compromise comes up. A dict is not bad
+						in itself; the problem is a typed payload plus an untyped blob, which
+						gives two classes of data in one object, and the blob wins over time
+						because nothing enforces the typed route.
+					</aside>
+				</section>
+
+<section class="conda-mark optional">
+					<p class="conda-kicker">Proposal</p>
+					<h2>Worked example: <code>conda env list --size</code></h2>
+					<div class="conda-cols">
+						<div>
+							<h3>Payload (JSON-ready)</h3>
+							<pre><code class="language-json" data-trim>
+[
+  {
+    "name": "base",
+    "prefix": "/opt/conda",
+    "active": true,
+    "frozen": false,
+    "size_bytes": 2794192896,
+    "sigstore": "ok",
+    "cve": 0
+  }
+]
+							</code></pre>
+						</div>
+						<div class="conda-col-accent">
+							<h3>Event fields</h3>
+							<pre><code class="language-python" data-trim>
+StructuredDataEvent(
+  payload = rows,
+  fields  = ["name", "active",
+             "size", "sigstore", "cve"],
+  formats = {"size": "GiB"},
+)
+							</code></pre>
+						</div>
+					</div>
+				</section>
+
+<section class="conda-mark optional">
+					<p class="conda-kicker">Boundary</p>
+					<h2>What is rendered vs how</h2>
+					<table>
+						<thead>
+							<tr><th>Decision</th><th>Owner</th><th>Example</th></tr>
+						</thead>
+						<tbody>
+							<tr><td>Which rows</td><td>Engine</td><td><code>-n foo</code> selects one</td></tr>
+							<tr><td>Which fields / order</td><td>Engine</td><td><code>--size</code> adds a column</td></tr>
+							<tr><td>Row order</td><td>Engine</td><td>sorted by name</td></tr>
+							<tr><td>Value &rarr; string</td><td>Reporter (via formatter registry)</td><td><code>2794192896</code> &rarr; <code>2.6 GiB</code></td></tr>
+							<tr><td>Layout / glyphs / color</td><td>Reporter</td><td><code>true</code> &rarr; <code>*</code></td></tr>
+						</tbody>
+					</table>
+					<p class="conda-note">
+						User-selected formats (<code>--size-units MiB</code>) travel as
+						<strong>names</strong> in the payload, so every backend agrees.
+					</p>
+					<aside class="notes">
+						Mention only if asked: selection runs before population. For
+						conda env list -n foo, select one prefix and populate one row, never
+						build the full payload and filter afterwards.
+					</aside>
+				</section>
+
+			</div>
+		</div>
+
+		<script type="module" src="/main.js"></script>
+	</body>
+</html>
